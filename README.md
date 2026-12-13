@@ -3,20 +3,20 @@
 **Breakout written from scratch in C++ and OpenGL.** No game engine, no sprites, no images. The border is drawn one pixel at a time with the DDA line algorithm, the ball is a midpoint circle, the bricks are plain `GL_QUADS`, and a 60 FPS timer moves everything. The code is written the same way as the course lab files, and every part of it is mapped back to its lab in [CODE-GUIDE.md](CODE-GUIDE.md).
 
 [![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-64--bit-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ahmdelsayed/pixel-breakout/releases/latest)
-[![Source](https://img.shields.io/badge/View-breakout.cpp-1f6feb?style=for-the-badge&logo=cplusplus&logoColor=white)](breakout.cpp)
+[![Source](https://img.shields.io/badge/View-breakout.cpp-1f6feb?style=for-the-badge&logo=cplusplus&logoColor=white)](src/breakout.cpp)
 
 ![C++](https://img.shields.io/badge/language-C%2B%2B-00599C?style=flat-square&logo=cplusplus&logoColor=white)
 ![OpenGL](https://img.shields.io/badge/graphics-OpenGL-5586A4?style=flat-square&logo=opengl&logoColor=white)
 ![freeglut](https://img.shields.io/badge/toolkit-freeglut%203.4-4B8BBE?style=flat-square)
 ![Windows](https://img.shields.io/badge/build-Windows%20x64-0078D6?style=flat-square&logo=windows&logoColor=white)
 
-![Gameplay](gameplay.gif)
+![A full game, played from the first launch to the last brick](screenshots/gameplay.gif)
 
 ## What it is
 
 A single-window Breakout: a paddle at the bottom, a wall of 24 bricks at the top, and one ball. Break every brick and a fresh wall appears. Miss the ball and it goes back on the paddle, ready to launch again.
 
-The whole game is one file, [breakout.cpp](breakout.cpp), just over 300 lines. Everything you see on screen is drawn with OpenGL primitives, so the game teaches the rasterisation algorithms from the course by using them for real: the walls are a line algorithm, the ball is a circle algorithm, and the bricks and paddle are quads.
+The whole game is one file, [breakout.cpp](src/breakout.cpp), just over 300 lines. Everything you see on screen is drawn with OpenGL primitives, so the game teaches the rasterisation algorithms from the course by using them for real: the walls are a line algorithm, the ball is a circle algorithm, and the bricks and paddle are quads.
 
 ## Download and play
 
@@ -26,7 +26,7 @@ The whole game is one file, [breakout.cpp](breakout.cpp), just over 300 lines. E
 2. Double-click `Breakout.exe`.
 3. Play.
 
-There is nothing to install: the zip carries the game and the one library it needs (`libfreeglut.dll`), and they have to stay in the same folder. If Windows shows "Windows protected your PC", click **More info → Run anyway**; the exe is not code-signed.
+There is nothing to install: the zip carries the game and the one library it needs (`libfreeglut.dll`), and they have to stay in the same folder. The same zip also sits in the repo at [release/pixel-breakout-windows-x64.zip](release/pixel-breakout-windows-x64.zip) if you would rather grab it from the file list. If Windows shows "Windows protected your PC", click **More info → Run anyway**; the exe is not code-signed.
 
 ## Controls
 
@@ -42,9 +42,9 @@ The ball bounces off the side and top walls, breaks one brick per hit, and the a
 
 | Ready to launch | Mid-game |
 | --- | --- |
-| ![Start](screenshot-start.png) | ![Playing](screenshot-play.png) |
+| ![Start](screenshots/start.png) | ![Playing](screenshots/play.png) |
 
-![After a brick is broken](screenshot-gameplay.png)
+![After a brick is broken](screenshots/bricks.png)
 
 ## How the code works
 
@@ -148,7 +148,7 @@ All of it is in `TimerFunction()`:
 You need a C++ compiler, OpenGL and freeglut. On Windows the easiest route is Visual Studio with freeglut via NuGet; on Linux, `sudo apt install freeglut3-dev` and then:
 
 ```bash
-g++ breakout.cpp -o breakout -lGL -lGLU -lglut
+g++ src/breakout.cpp -o breakout -lGL -lGLU -lglut
 ```
 
 Full instructions for both, plus the exact cross-compile command used for the Windows build here, are in [BUILD.md](BUILD.md).
@@ -157,14 +157,18 @@ Full instructions for both, plus the exact cross-compile command used for the Wi
 
 ```
 pixel-breakout/
-├── breakout.cpp        the whole game, one file
-├── CODE-GUIDE.md       the code explained section by section, with its lab
-├── BUILD.md            how to compile it, Windows and Linux
-├── README.md
-├── gameplay.gif        the animation above
-├── screenshot-start.png
-├── screenshot-play.png
-└── screenshot-gameplay.png
+├── src/
+│   └── breakout.cpp        the whole game, one file
+├── screenshots/
+│   ├── gameplay.gif        a full game, start to finish
+│   ├── start.png
+│   ├── play.png
+│   └── bricks.png
+├── release/
+│   └── pixel-breakout-windows-x64.zip
+├── CODE-GUIDE.md           the code explained section by section, with its lab
+├── BUILD.md                how to compile it, Windows and Linux
+└── README.md
 ```
 
 ## Notes
