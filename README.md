@@ -44,8 +44,6 @@ The ball bounces off the side and top walls, breaks one brick per hit, and the a
 | --- | --- |
 | ![Start](screenshots/start.png) | ![Playing](screenshots/play.png) |
 
-![After a brick is broken](screenshots/bricks.png)
-
 ## How the code works
 
 The code keeps the shape of the lab files: variables at the top of the file, one function per job, `init()` for the clear colour and the coordinates, `display()` to draw, `TimerFunction()` to move everything, and `main()` to start GLUT in the same order the labs use.
