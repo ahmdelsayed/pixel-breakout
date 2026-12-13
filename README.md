@@ -20,7 +20,7 @@ The whole game is one file, [breakout.cpp](breakout.cpp), just over 300 lines. E
 
 ## Download and play
 
-**[⬇ Download Pixel Breakout for Windows (64-bit)](https://github.com/ahmdelsayed/pixel-breakout/releases/latest)** — one zip, about 430 KB.
+**[⬇ Download Pixel Breakout for Windows (64-bit)](https://github.com/ahmdelsayed/pixel-breakout/releases/latest)** - one zip, about 430 KB.
 
 1. Unzip it anywhere.
 2. Double-click `Breakout.exe`.
@@ -52,7 +52,7 @@ The code keeps the shape of the lab files: variables at the top of the file, one
 
 [CODE-GUIDE.md](CODE-GUIDE.md) goes through it part by part and says which lab each piece comes from. This is the short version.
 
-### 1. Opening the window — lab 9
+### 1. Opening the window - lab 9
 
 `main()` hands everything to freeglut:
 
@@ -65,7 +65,7 @@ init();
 
 `GLUT_DOUBLE` gives the window two buffers: the game draws a whole frame into the back buffer and `glutSwapBuffers()` shows it in one go, so you never see half a frame. `init()` sets `gluOrtho2D(0, 800, 0, 600)`, so the game can talk in pixels: `(0, 0)` is the bottom-left corner and `(800, 600)` is the top-right.
 
-### 2. The border — DDA line, lab 5
+### 2. The border - DDA line, lab 5
 
 `drawLineDDA()` is the DDA algorithm from the line lab: work out `dx`, `dy`, the bigger of the two as `step`, then the increments `inx` and `iny`, and walk from the first point to the second with `glVertex2f` inside one `glBegin(GL_POINTS)`:
 
@@ -83,7 +83,7 @@ iny = dy / step;
 
 The border is four calls to it. The lab file asks for the two points with `cin >>`; here the four corners are known, so they are passed as arguments.
 
-### 3. The ball — midpoint circle, lab 6
+### 3. The ball - midpoint circle, lab 6
 
 `midPointCircleAlgo()` is the midpoint circle algorithm from the circle lab. It starts at the top of the circle, keeps a `decision` variable, and draws the eight symmetric points through `plot()`:
 
@@ -95,7 +95,7 @@ void plot(int x, int y) {
 
 `plot()` adds the ball position instead of a fixed centre, which is the only change from the lab. The ball is four of these circles one inside the other (radius 10, 7, 4, 1), which fills it in.
 
-### 4. Bricks and paddle — `GL_QUADS` (lab 4) and `glTranslatef` (lab 7)
+### 4. Bricks and paddle - `GL_QUADS` (lab 4) and `glTranslatef` (lab 7)
 
 `drawQuad()` is the four vertices of a `GL_QUADS` from the primitives lab, turned into a function so the 24 bricks and the paddle can all call it:
 
@@ -112,7 +112,7 @@ The bricks live in `bool brick[4][6]`; a brick that has been hit is set to `fals
 
 The paddle uses the transformation lab: `glTranslatef` moves the origin to the paddle, then the quad is drawn at `(0, 0)`, and `glPushMatrix()`/`glPopMatrix()` put the origin back before the ball is drawn.
 
-### 5. Movement — the timer, 60 times a second, lab 9
+### 5. Movement - the timer, 60 times a second, lab 9
 
 There is no `while` loop in the program; freeglut owns the loop. `TimerFunction()` runs 60 times a second and asks to be called again at the end:
 
