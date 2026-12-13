@@ -177,4 +177,4 @@ pixel-breakout/
 
 ## Pixel Team
 
-A Multimedia course project by **Pixel Team**.
+A Computer Graphics course project by **Pixel Team**.
