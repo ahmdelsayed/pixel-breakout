@@ -215,7 +215,7 @@ These are not from a lab. They live in `TimerFunction()`, because that is the fu
 
 ---
 
-## `main()`
+## main()
 
 The order of the calls is the same order the labs use:
 
