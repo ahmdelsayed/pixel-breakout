@@ -1,6 +1,6 @@
 # Pixel Breakout
 
-**Breakout written from scratch in C++ and OpenGL.** No game engine, no sprites, no images. The border is drawn one pixel at a time with Bresenham's line algorithm, the ball is a midpoint circle, the bricks are plain `GL_QUADS`, and a 60 FPS timer moves everything.
+**Breakout written from scratch in C++ and OpenGL.** No game engine, no sprites, no images. The border is drawn one pixel at a time with the DDA line algorithm, the ball is a midpoint circle, the bricks are plain `GL_QUADS`, and a 60 FPS timer moves everything. The code is written the same way as the course lab files, and every part of it is mapped back to its lab in [CODE-GUIDE.md](CODE-GUIDE.md).
 
 [![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-64--bit-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ahmdelsayed/pixel-breakout/releases/latest)
 [![Source](https://img.shields.io/badge/View-breakout.cpp-1f6feb?style=for-the-badge&logo=cplusplus&logoColor=white)](breakout.cpp)
@@ -48,9 +48,11 @@ The ball bounces off the side and top walls, breaks one brick per hit, and the a
 
 ## How the code works
 
-The file is organised the same way the course was: one small function per algorithm, then the game logic on top of them.
+The code keeps the shape of the lab files: variables at the top of the file, one function per job, `init()` for the clear colour and the coordinates, `display()` to draw, `TimerFunction()` to move everything, and `main()` to start GLUT in the same order the labs use.
 
-### 1. Opening the window — freeglut, double buffering
+[CODE-GUIDE.md](CODE-GUIDE.md) goes through it part by part and says which lab each piece comes from. This is the short version.
+
+### 1. Opening the window — lab 9
 
 `main()` hands everything to freeglut:
 
@@ -58,91 +60,86 @@ The file is organised the same way the course was: one small function per algori
 glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
 glutInitWindowSize(WIN_W, WIN_H);
 glutCreateWindow("Breakout");
+init();
 ```
 
-`GLUT_DOUBLE` gives the window two buffers. The game draws a whole frame into the back buffer and `glutSwapBuffers()` shows it in one go, so you never see half a frame. `reshape()` sets up an orthographic projection with `gluOrtho2D(0, 800, 0, 600)`, which means the game can talk in pixels: `(0, 0)` is the bottom-left corner of the window and `(800, 600)` is the top-right, no matter how big the window is.
+`GLUT_DOUBLE` gives the window two buffers: the game draws a whole frame into the back buffer and `glutSwapBuffers()` shows it in one go, so you never see half a frame. `init()` sets `gluOrtho2D(0, 800, 0, 600)`, so the game can talk in pixels: `(0, 0)` is the bottom-left corner and `(800, 600)` is the top-right.
 
-### 2. The border — Bresenham's line algorithm
+### 2. The border — DDA line, lab 5
 
-*Course topic: line rasterisation (Bresenham, and DDA from the same lab).*
-
-`drawLine()` is Bresenham's integer line algorithm: it keeps an error term and decides, pixel by pixel, whether to step in x, in y, or both. No floating point, no gaps. The border is four calls to it:
+`drawLineDDA()` is the DDA algorithm from the line lab: work out `dx`, `dy`, the bigger of the two as `step`, then the increments `inx` and `iny`, and walk from the first point to the second with `glVertex2f` inside one `glBegin(GL_POINTS)`:
 
 ```cpp
-drawLine(WALL, WALL, WIN_W - WALL, WALL);
-drawLine(WIN_W - WALL, WALL, WIN_W - WALL, WIN_H - WALL);
-...
+if (abs(dx) > abs(dy)) {
+	step = abs(dx);
+}
+else
+{
+	step = abs(dy);
+}
+inx = dx / step;
+iny = dy / step;
 ```
 
-Each point goes out inside one `glBegin(GL_POINTS)` block with `glPointSize(2.0f)`, so the lines are thick enough to see. The same lab covered DDA, which does the same job with floats and a division per step; Bresenham is used here because it needs no division and every point is guaranteed to land on a pixel.
+The border is four calls to it. The lab file asks for the two points with `cin >>`; here the four corners are known, so they are passed as arguments.
 
-### 3. The ball — midpoint circle algorithm
+### 3. The ball — midpoint circle, lab 6
 
-*Course topic: circle rasterisation (midpoint algorithm).*
-
-`drawCircle()` is the midpoint circle algorithm. Instead of computing `sin` and `cos` for every degree, it starts at the top of the circle, tracks a decision variable `err`, and draws eight symmetric points per step:
+`midPointCircleAlgo()` is the midpoint circle algorithm from the circle lab. It starts at the top of the circle, keeps a `decision` variable, and draws the eight symmetric points through `plot()`:
 
 ```cpp
-glVertex2i(cx + x, cy + y);   glVertex2i(cx + y, cy + x);
-glVertex2i(cx - y, cy + x);   glVertex2i(cx - x, cy + y);
-...
+void plot(int x, int y) {
+	glVertex2i((int)ballX + x, (int)ballY + y);
+}
 ```
 
-Because it draws all eight octants at once, one loop produces the whole circle. The ball is a few of these circles drawn one inside the other (radius 10, 7, 4, 1), which fills it in:
+`plot()` adds the ball position instead of a fixed centre, which is the only change from the lab. The ball is four of these circles one inside the other (radius 10, 7, 4, 1), which fills it in.
 
-```cpp
-for (int r = (int)BALL_R; r > 0; r -= 3)
-    drawCircle((int)ballX, (int)ballY, r);
-```
+### 4. Bricks and paddle — `GL_QUADS` (lab 4) and `glTranslatef` (lab 7)
 
-### 4. Bricks and paddle — `GL_QUADS`
-
-*Course topic: OpenGL primitives.*
-
-`drawRect()` is four vertices in `GL_QUADS`, one filled rectangle. Everything solid in the game uses it: the 24 bricks and the paddle.
+`drawQuad()` is the four vertices of a `GL_QUADS` from the primitives lab, turned into a function so the 24 bricks and the paddle can all call it:
 
 ```cpp
 glBegin(GL_QUADS);
-glVertex2f(x,     y);
+glVertex2f(x, y);
 glVertex2f(x + w, y);
 glVertex2f(x + w, y + h);
-glVertex2f(x,     y + h);
+glVertex2f(x, y + h);
 glEnd();
 ```
 
-The bricks are a 4 × 6 grid stored in `bool brick[ROWS][COLS]`; a brick that has been hit is set to `false` and simply not drawn. Each row gets its own colour, so the wall reads top to bottom as four bands.
+The bricks live in `bool brick[4][6]`; a brick that has been hit is set to `false` and simply not drawn. Each row gets its own colour, so the wall reads top to bottom as four bands.
 
-### 5. Movement — the timer, at 60 frames per second
+The paddle uses the transformation lab: `glTranslatef` moves the origin to the paddle, then the quad is drawn at `(0, 0)`, and `glPushMatrix()`/`glPopMatrix()` put the origin back before the ball is drawn.
 
-*Course topic: animation with a GLUT timer.*
+### 5. Movement — the timer, 60 times a second, lab 9
 
 There is no `while` loop in the program; freeglut owns the loop. `TimerFunction()` runs 60 times a second and asks to be called again at the end:
 
 ```cpp
+glutPostRedisplay();
 glutTimerFunc(1000 / 60, TimerFunction, 0);
 ```
 
-Each call does three things: moves the paddle if a key is held, moves the ball by `velX`/`velY` and reflects it off walls, paddle and bricks, then calls `glutPostRedisplay()` to ask for a redraw. `display()` draws the current state and swaps buffers. Separating "move" from "draw" is what keeps the speed the same on a fast and a slow machine: the game advances one step per timer tick, not per redraw.
+Each call moves the paddle if a key is held, moves the ball and reflects it off the walls, the paddle and the bricks, then asks for a redraw. `display()` draws the current state and swaps the buffers. Separating "move" from "draw" is what keeps the speed the same on a fast and a slow machine: the game advances one step per timer tick, not per redraw.
 
-### 6. Keyboard — callbacks, not polling
+### 6. Keyboard
 
-*Course topic: GLUT keyboard input.*
-
-Three callbacks cover the controls:
+This part is not in the lab files, so it is written in the same style as the rest:
 
 - `keyboard()` for ordinary keys: Space starts the ball, Esc exits.
-- `specialKeyboard()` fires when an arrow key goes **down** and sets `leftKey`/`rightKey` to `true`.
-- `specialKeyboardUp()` fires when it comes back **up** and clears them.
+- `specialKeyboard()` fires when an arrow key goes down and sets `leftKey`/`rightKey` to `true`.
+- `specialKeyboardUp()` fires when it comes back up and clears them.
 
-The paddle then moves a little on every timer tick while the flag is set, which is why holding the key slides it smoothly instead of making it jump one step. `glutIgnoreKeyRepeat(1)` stops the operating system's key-repeat from firing the callbacks again and again.
+The paddle then moves a little on every timer tick while the flag is set, which is why holding the key slides it smoothly instead of making it jump one step. `glutIgnoreKeyRepeat(1)` stops the operating system's key repeat from firing the callbacks again and again.
 
-### 7. Game rules — collision and reset
+### 7. Game rules
 
 All of it is in `TimerFunction()`:
 
 - **Walls:** if the ball's edge passes the border, put it back and flip the matching velocity.
-- **Paddle:** only when the ball is coming down and its edge is inside the paddle's rectangle. The new horizontal speed is `(ballX - paddleX) / 20.0f`, so an off-centre hit sends the ball away at an angle and a centre hit sends it straight up.
-- **Bricks:** the first brick whose rectangle overlaps the ball is destroyed and `velY` flips. The loops are exited with `r = ROWS; break;` so only one brick breaks per frame, which stops one hit from wiping out a whole row.
+- **Paddle:** only when the ball is coming down and its edge is inside the paddle's rectangle. The new horizontal speed is `(ballX - paddleX) / 20.0`, so an off-centre hit sends the ball away at an angle and a centre hit sends it straight up.
+- **Bricks:** the first brick whose rectangle overlaps the ball is destroyed and `velY` flips. The loops are exited with `r = ROWS; break;` so only one brick breaks per frame.
 - **Losing the ball:** below the paddle, `resetBall()` puts it back on the paddle and waits for Space again.
 - **Winning:** when `bricksLeft()` finds nothing left, the wall and the ball are both reset.
 
@@ -161,6 +158,7 @@ Full instructions for both, plus the exact cross-compile command used for the Wi
 ```
 pixel-breakout/
 ├── breakout.cpp        the whole game, one file
+├── CODE-GUIDE.md       the code explained section by section, with its lab
 ├── BUILD.md            how to compile it, Windows and Linux
 ├── README.md
 ├── gameplay.gif        the animation above

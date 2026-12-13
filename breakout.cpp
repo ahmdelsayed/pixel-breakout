@@ -1,311 +1,382 @@
+//Breakout game
+//the drawing comes from the labs:
+//lab 4  GL_QUADS
+//lab 5  DDA line
+//lab 6  midpoint circle
+//lab 7  glTranslatef
+//lab 9  timer and double buffer
+
 #include <GL/freeglut.h>
-#include <stdlib.h>
+#include <cmath>
 
-const int WIN_W = 800;
-const int WIN_H = 600;
-const int WALL  = 20;          // width of the border drawn around the field
+//window
+int WIN_W = 800;
+int WIN_H = 600;
+int WALL = 20;                 //border width
 
-// bricks
-const int   ROWS      = 4;
-const int   COLS      = 6;
-const float BRICK_W   = 112.0f;
-const float BRICK_H   = 26.0f;
-const float BRICK_GAP = 6.0f;
-const float BRICK_LEFT = 60.0f;   // x of the left edge of the first column
-const float BRICK_TOP  = 530.0f;  // y of the top edge of the first row
+//bricks
+int ROWS = 4;
+int COLS = 6;
+float BRICK_W = 112.0;
+float BRICK_H = 26.0;
+float BRICK_GAP = 6.0;
+float BRICK_LEFT = 60.0;       //x of the first column
+float BRICK_TOP = 530.0;       //y of the first row
 
-bool brick[ROWS][COLS];
+bool brick[4][6];
 
-// paddle
-const float PADDLE_W     = 110.0f;
-const float PADDLE_H     = 14.0f;
-const float PADDLE_Y     = 40.0f;
-const float PADDLE_SPEED = 8.0f;   // pixels moved on every timer step
+//paddle
+float PADDLE_W = 110.0;
+float PADDLE_H = 14.0;
+float PADDLE_Y = 40.0;
+float PADDLE_SPEED = 8.0;      //pixels on every timer step
 
-float paddleX = WIN_W / 2.0f;      // centre of the paddle
+float paddleX = 400.0;         //centre of the paddle
 
+//keys
 bool leftKey = false;
 bool rightKey = false;
 
-// ball
-const float BALL_R = 10.0f;
+//ball
+float BALL_R = 10.0;
 
-float ballX  = WIN_W / 2.0f;
-float ballY  = PADDLE_Y + PADDLE_H + BALL_R;
-float velX   = 4.0f;
-float velY   = 5.0f;
-bool  moving = false;              // true after Space is pressed
+float ballX = 400.0;
+float ballY = 64.0;
+float velX = 4.0;
+float velY = 5.0;
+bool moving = false;           //true after Space
 
-// Bresenham line
-void drawLine(int x1, int y1, int x2, int y2)
-{
-    int dx = abs(x2 - x1);
-    int dy = abs(y2 - y1);
-    int sx = (x1 < x2) ? 1 : -1;
-    int sy = (y1 < y2) ? 1 : -1;
-    int err = dx - dy;
+//DDA line generation - lab 5
+void drawLineDDA(float x1, float y1, float x2, float y2) {
+	float dx, dy, xx, yy, step, inx, iny;
+	dx = x2 - x1;
+	dy = y2 - y1;
+	if (abs(dx) > abs(dy)) {
+		step = abs(dx);
+	}
+	else
+	{
+		step = abs(dy);
+	}
 
-    glBegin(GL_POINTS);
-    while (true) {
-        glVertex2i(x1, y1);
-        if (x1 == x2 && y1 == y2) break;
+	inx = dx / step;
+	iny = dy / step;
 
-        int e2 = 2 * err;
-        if (e2 > -dy) { err -= dy; x1 += sx; }
-        if (e2 <  dx) { err += dx; y1 += sy; }
-    }
-    glEnd();
+	xx = x1;
+	yy = y1;
+
+	glBegin(GL_POINTS);
+	glVertex2f(xx, yy);
+
+	for (int i = 0; i < step; i++) {
+		xx += inx;
+		yy += iny;
+
+		glVertex2f(xx, yy);
+	}
+
+	glEnd();
 }
 
-// Midpoint circle
-void drawCircle(int cx, int cy, int r)
-{
-    int x = r;
-    int y = 0;
-    int err = 1 - r;
-
-    glBegin(GL_POINTS);
-    while (x >= y) {
-        glVertex2i(cx + x, cy + y);
-        glVertex2i(cx + y, cy + x);
-        glVertex2i(cx - y, cy + x);
-        glVertex2i(cx - x, cy + y);
-        glVertex2i(cx - x, cy - y);
-        glVertex2i(cx - y, cy - x);
-        glVertex2i(cx + y, cy - x);
-        glVertex2i(cx + x, cy - y);
-
-        y++;
-        if (err < 0) {
-            err += 2 * y + 1;
-        } else {
-            x--;
-            err += 2 * (y - x) + 1;
-        }
-    }
-    glEnd();
+//one point of the circle, moved to the ball position - lab 6
+void plot(int x, int y) {
+	glVertex2i((int)ballX + x, (int)ballY + y);
 }
 
-// Filled rectangle
-void drawRect(float x, float y, float w, float h)
-{
-    glBegin(GL_QUADS);
-    glVertex2f(x,     y);
-    glVertex2f(x + w, y);
-    glVertex2f(x + w, y + h);
-    glVertex2f(x,     y + h);
-    glEnd();
+//midpoint circle algorithm - lab 6
+void midPointCircleAlgo(int r) {
+	int x = r;
+	int y = 0;
+	float decision = 5 / 4 - r;
+
+	glBegin(GL_POINTS);
+	plot(x, y);
+	plot(x, -y);
+	plot(-x, y);
+	plot(-x, -y);
+	plot(y, x);
+	plot(-y, x);
+	plot(y, -x);
+	plot(-y, -x);
+
+	while (x >= y)
+	{
+		y++;
+		if (decision > 0)
+		{
+			x--;
+			decision = decision + 2 * y - 2 * x + 1;
+		}
+		else
+		{
+			decision = decision + 2 * y + 1;
+		}
+		plot(x, y);
+		plot(x, -y);
+		plot(-x, y);
+		plot(-x, -y);
+		plot(y, x);
+		plot(-y, x);
+		plot(y, -x);
+		plot(-y, -x);
+	}
+
+	glEnd();
 }
 
-// Game state helpers
-void resetBricks()
-{
-    for (int r = 0; r < ROWS; r++)
-        for (int c = 0; c < COLS; c++)
-            brick[r][c] = true;
+//filled rectangle - lab 4
+void drawQuad(float x, float y, float w, float h) {
+	glBegin(GL_QUADS);
+	glVertex2f(x, y);
+	glVertex2f(x + w, y);
+	glVertex2f(x + w, y + h);
+	glVertex2f(x, y + h);
+	glEnd();
 }
 
-void resetBall()
-{
-    moving = false;
-    ballX = paddleX;
-    ballY = PADDLE_Y + PADDLE_H + BALL_R;
-    velX = 4.0f;
-    velY = 5.0f;
+void resetBricks() {
+	for (int r = 0; r < ROWS; r++) {
+		for (int c = 0; c < COLS; c++) {
+			brick[r][c] = true;
+		}
+	}
 }
 
-bool bricksLeft()
-{
-    for (int r = 0; r < ROWS; r++)
-        for (int c = 0; c < COLS; c++)
-            if (brick[r][c]) return true;
-    return false;
+void resetBall() {
+	moving = false;
+	ballX = paddleX;
+	ballY = PADDLE_Y + PADDLE_H + BALL_R;
+	velX = 4.0;
+	velY = 5.0;
 }
 
-// Display
-void display()
-{
-    glClear(GL_COLOR_BUFFER_BIT);
-
-    // border
-    glColor3f(0.29f, 0.37f, 0.49f);
-    glPointSize(2.0f);
-    drawLine(WALL, WALL, WIN_W - WALL, WALL);
-    drawLine(WIN_W - WALL, WALL, WIN_W - WALL, WIN_H - WALL);
-    drawLine(WIN_W - WALL, WIN_H - WALL, WALL, WIN_H - WALL);
-    drawLine(WALL, WIN_H - WALL, WALL, WALL);
-
-    // bricks, one colour per row
-    for (int r = 0; r < ROWS; r++) {
-        if (r == 0) glColor3f(0.39f, 0.41f, 0.85f);
-        if (r == 1) glColor3f(0.43f, 0.58f, 0.95f);
-        if (r == 2) glColor3f(0.35f, 0.74f, 0.91f);
-        if (r == 3) glColor3f(0.39f, 0.87f, 0.78f);
-
-        float y = BRICK_TOP - r * (BRICK_H + BRICK_GAP);
-        for (int c = 0; c < COLS; c++) {
-            if (!brick[r][c]) continue;
-            float x = BRICK_LEFT + c * (BRICK_W + BRICK_GAP);
-            drawRect(x, y - BRICK_H, BRICK_W, BRICK_H);
-        }
-    }
-
-    // paddle
-    glColor3f(0.86f, 0.93f, 1.0f);
-    drawRect(paddleX - PADDLE_W / 2.0f, PADDLE_Y, PADDLE_W, PADDLE_H);
-
-    // ball: a few midpoint circles, one inside the other, so it looks filled
-    glColor3f(0.96f, 0.98f, 1.0f);
-    glPointSize(3.0f);
-    for (int r = (int)BALL_R; r > 0; r -= 3)
-        drawCircle((int)ballX, (int)ballY, r);
-
-    glutSwapBuffers();
+bool bricksLeft() {
+	for (int r = 0; r < ROWS; r++) {
+		for (int c = 0; c < COLS; c++) {
+			if (brick[r][c]) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
-// Animation
-void TimerFunction(int)
-{
-    // paddle: moves a little on every step while the key is held
-    if (leftKey) paddleX -= PADDLE_SPEED;
-    if (rightKey) paddleX += PADDLE_SPEED;
-
-    // keep the paddle inside the border
-    if (paddleX - PADDLE_W / 2.0f < WALL)
-        paddleX = WALL + PADDLE_W / 2.0f;
-    if (paddleX + PADDLE_W / 2.0f > WIN_W - WALL)
-        paddleX = WIN_W - WALL - PADDLE_W / 2.0f;
-
-    if (!moving) {
-        ballX = paddleX;
-        ballY = PADDLE_Y + PADDLE_H + BALL_R;
-    } else {
-        ballX += velX;
-        ballY += velY;
-
-        // left and right walls
-        if (ballX - BALL_R < WALL) {
-            ballX = WALL + BALL_R;
-            velX = -velX;
-        }
-        if (ballX + BALL_R > WIN_W - WALL) {
-            ballX = WIN_W - WALL - BALL_R;
-            velX = -velX;
-        }
-
-        // top wall
-        if (ballY + BALL_R > WIN_H - WALL) {
-            ballY = WIN_H - WALL - BALL_R;
-            velY = -velY;
-        }
-
-        // paddle
-        if (velY < 0 &&
-            ballY - BALL_R <= PADDLE_Y + PADDLE_H &&
-            ballY - BALL_R >  PADDLE_Y - 10 &&
-            ballX > paddleX - PADDLE_W / 2.0f - BALL_R &&
-            ballX < paddleX + PADDLE_W / 2.0f + BALL_R) {
-
-            ballY = PADDLE_Y + PADDLE_H + BALL_R;
-            velY = -velY;
-            velX = (ballX - paddleX) / 20.0f;   // hit off centre -> angled shot
-            if (velX == 0.0f) velX = 1.0f;
-        }
-
-        // bricks
-        for (int r = 0; r < ROWS; r++) {
-            for (int c = 0; c < COLS; c++) {
-                if (!brick[r][c]) continue;
-
-                float x = BRICK_LEFT + c * (BRICK_W + BRICK_GAP);
-                float y = BRICK_TOP - r * (BRICK_H + BRICK_GAP) - BRICK_H;
-
-                if (ballX + BALL_R > x && ballX - BALL_R < x + BRICK_W &&
-                    ballY + BALL_R > y && ballY - BALL_R < y + BRICK_H) {
-                    brick[r][c] = false;
-                    velY = -velY;
-                    r = ROWS;   // leave both loops: one brick per frame
-                    break;
-                }
-            }
-        }
-
-        // ball fell below the paddle
-        if (ballY - BALL_R < 0) {
-            resetBall();
-        }
-
-        // all bricks gone -> start a new wall
-        if (!bricksLeft()) {
-            resetBricks();
-            resetBall();
-        }
-    }
-
-    glutPostRedisplay();
-    glutTimerFunc(1000 / 60, TimerFunction, 0);
+void init() {
+	//clear color of the window - lab 4
+	glClearColor(0.05, 0.08, 0.14, 1.0);
+	glClear(GL_COLOR_BUFFER_BIT);
+	//reset coordinate system - lab 9
+	glMatrixMode(GL_PROJECTION);
+	glLoadIdentity();
+	gluOrtho2D(0, WIN_W, 0, WIN_H);
+	glMatrixMode(GL_MODELVIEW);
+	glLoadIdentity();
 }
 
-// Keyboard
-void keyboard(unsigned char key, int, int)
-{
-    if (key == ' ' && !moving) {
-        moving = true;
-    }
-    if (key == 27) {          // Esc
-        exit(0);
-    }
+void display() {
+	//clear the window with current clearing color - lab 9
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	//border - lab 5 (DDA)
+	glColor3f(0.29, 0.37, 0.49);
+	glPointSize(2);
+	drawLineDDA(WALL, WALL, WIN_W - WALL, WALL);
+	drawLineDDA(WIN_W - WALL, WALL, WIN_W - WALL, WIN_H - WALL);
+	drawLineDDA(WIN_W - WALL, WIN_H - WALL, WALL, WIN_H - WALL);
+	drawLineDDA(WALL, WIN_H - WALL, WALL, WALL);
+
+	//bricks - lab 4 (GL_QUADS)
+	for (int r = 0; r < ROWS; r++) {
+		if (r == 0) {
+			glColor3f(0.39, 0.41, 0.85);
+		}
+		if (r == 1) {
+			glColor3f(0.43, 0.58, 0.95);
+		}
+		if (r == 2) {
+			glColor3f(0.35, 0.74, 0.91);
+		}
+		if (r == 3) {
+			glColor3f(0.39, 0.87, 0.78);
+		}
+
+		float y = BRICK_TOP - r * (BRICK_H + BRICK_GAP);
+		for (int c = 0; c < COLS; c++) {
+			if (brick[r][c] == false) {
+				continue;
+			}
+			float x = BRICK_LEFT + c * (BRICK_W + BRICK_GAP);
+			drawQuad(x, y - BRICK_H, BRICK_W, BRICK_H);
+		}
+	}
+
+	//paddle - lab 7 (glTranslatef) and lab 4 (GL_QUADS)
+	glColor3f(0.86, 0.93, 1.0);
+	glPushMatrix();
+	glTranslatef(paddleX - PADDLE_W / 2, PADDLE_Y, 0.0);
+	drawQuad(0.0, 0.0, PADDLE_W, PADDLE_H);
+	glPopMatrix();
+
+	//ball - lab 6 (midpoint circle), a few circles one inside the other
+	glColor3f(0.96, 0.98, 1.0);
+	glPointSize(3);
+	for (int r = (int)BALL_R; r > 0; r -= 3) {
+		midPointCircleAlgo(r);
+	}
+
+	//show the frame we just drew - lab 9 (double buffer)
+	glutSwapBuffers();
 }
 
-// GLUT special-key callbacks for the arrow keys.
-void specialKeyboard(int key, int, int)
-{
-    if (key == GLUT_KEY_LEFT)  leftKey  = true;
-    if (key == GLUT_KEY_RIGHT) rightKey = true;
+//called by GLUT library when the timer fires - lab 9
+void TimerFunction(int value) {
+	//paddle moves while a key is held
+	if (leftKey) {
+		paddleX -= PADDLE_SPEED;
+	}
+	if (rightKey) {
+		paddleX += PADDLE_SPEED;
+	}
+
+	//keep the paddle inside the border
+	if (paddleX - PADDLE_W / 2 < WALL) {
+		paddleX = WALL + PADDLE_W / 2;
+	}
+	if (paddleX + PADDLE_W / 2 > WIN_W - WALL) {
+		paddleX = WIN_W - WALL - PADDLE_W / 2;
+	}
+
+	if (moving == false) {
+		//ball waits on the paddle
+		ballX = paddleX;
+		ballY = PADDLE_Y + PADDLE_H + BALL_R;
+	}
+	else {
+		ballX += velX;
+		ballY += velY;
+
+		//left and right wall
+		if (ballX - BALL_R < WALL) {
+			ballX = WALL + BALL_R;
+			velX = -velX;
+		}
+		if (ballX + BALL_R > WIN_W - WALL) {
+			ballX = WIN_W - WALL - BALL_R;
+			velX = -velX;
+		}
+
+		//top wall
+		if (ballY + BALL_R > WIN_H - WALL) {
+			ballY = WIN_H - WALL - BALL_R;
+			velY = -velY;
+		}
+
+		//paddle
+		if (velY < 0 &&
+			ballY - BALL_R <= PADDLE_Y + PADDLE_H &&
+			ballY - BALL_R > PADDLE_Y - 10 &&
+			ballX > paddleX - PADDLE_W / 2 - BALL_R &&
+			ballX < paddleX + PADDLE_W / 2 + BALL_R) {
+
+			ballY = PADDLE_Y + PADDLE_H + BALL_R;
+			velY = -velY;
+			velX = (ballX - paddleX) / 20.0;      //hit away from the centre -> angle
+			if (velX == 0.0) {
+				velX = 1.0;
+			}
+		}
+
+		//bricks
+		for (int r = 0; r < ROWS; r++) {
+			for (int c = 0; c < COLS; c++) {
+				if (brick[r][c] == false) {
+					continue;
+				}
+
+				float x = BRICK_LEFT + c * (BRICK_W + BRICK_GAP);
+				float y = BRICK_TOP - r * (BRICK_H + BRICK_GAP) - BRICK_H;
+
+				if (ballX + BALL_R > x && ballX - BALL_R < x + BRICK_W &&
+					ballY + BALL_R > y && ballY - BALL_R < y + BRICK_H) {
+					brick[r][c] = false;
+					velY = -velY;
+					r = ROWS;      //leave both loops, one brick per frame
+					break;
+				}
+			}
+		}
+
+		//ball fell under the paddle
+		if (ballY - BALL_R < 0) {
+			resetBall();
+		}
+
+		//all bricks gone -> new wall
+		if (bricksLeft() == false) {
+			resetBricks();
+			resetBall();
+		}
+	}
+
+	//redraw the scene with the new coordinates - lab 9
+	glutPostRedisplay();
+	glutTimerFunc(1000 / 60, TimerFunction, 0);
 }
 
-void specialKeyboardUp(int key, int, int)
-{
-    if (key == GLUT_KEY_LEFT)  leftKey  = false;
-    if (key == GLUT_KEY_RIGHT) rightKey = false;
+//keyboard is not in the lab files, it is written the same way
+void keyboard(unsigned char key, int x, int y) {
+	if (key == ' ' && moving == false) {
+		moving = true;
+	}
+	if (key == 27) {
+		exit(0);
+	}
 }
 
-// Window
-void reshape(int w, int h)
-{
-    glViewport(0, 0, w, h);
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    gluOrtho2D(0, WIN_W, 0, WIN_H);
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+void specialKeyboard(int key, int x, int y) {
+	if (key == GLUT_KEY_LEFT) {
+		leftKey = true;
+	}
+	if (key == GLUT_KEY_RIGHT) {
+		rightKey = true;
+	}
 }
 
-void init()
-{
-    glClearColor(0.05f, 0.08f, 0.14f, 1.0f);
-    reshape(WIN_W, WIN_H);
-    resetBricks();
-    resetBall();
+void specialKeyboardUp(int key, int x, int y) {
+	if (key == GLUT_KEY_LEFT) {
+		leftKey = false;
+	}
+	if (key == GLUT_KEY_RIGHT) {
+		rightKey = false;
+	}
 }
 
-int main(int argc, char* argv[])
-{
-    glutInit(&argc, argv);
-    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
-    glutInitWindowSize(WIN_W, WIN_H);
-    glutInitWindowPosition(100, 100);
-    glutCreateWindow("Breakout");
-    init();
+//called when the window changes size - lab 9
+void reshape(int w, int h) {
+	glViewport(0, 0, w, h);
+	glMatrixMode(GL_PROJECTION);
+	glLoadIdentity();
+	gluOrtho2D(0, WIN_W, 0, WIN_H);
+	glMatrixMode(GL_MODELVIEW);
+	glLoadIdentity();
+}
 
-    glutDisplayFunc(display);
-    glutReshapeFunc(reshape);
-    glutKeyboardFunc(keyboard);
-    glutSpecialFunc(specialKeyboard);
-    glutSpecialUpFunc(specialKeyboardUp);
-    glutIgnoreKeyRepeat(1);
-    glutTimerFunc(1000 / 60, TimerFunction, 0);
-
-    glutMainLoop();
-    return 0;
+int main(int argc, char* argv[]) {
+	glutInit(&argc, argv);
+	glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
+	glutInitWindowPosition(100, 100);
+	glutInitWindowSize(WIN_W, WIN_H);
+	glutCreateWindow("Breakout");
+	init();
+	resetBricks();
+	resetBall();
+	glutDisplayFunc(display);
+	glutReshapeFunc(reshape);
+	glutKeyboardFunc(keyboard);
+	glutSpecialFunc(specialKeyboard);
+	glutSpecialUpFunc(specialKeyboardUp);
+	glutIgnoreKeyRepeat(1);
+	glutTimerFunc(1000 / 60, TimerFunction, 0);
+	glutMainLoop();
+	return 0;
 }
