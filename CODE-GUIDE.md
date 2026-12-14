@@ -1,242 +1,134 @@
-# How this code is built, section by section
+# How this code is built, block by block
 
-This file explains `breakout.cpp` the same way the lab files are written, and says which lab each part comes from.
+`breakout.cpp` is one file, 236 lines, cut into eleven blocks. Each block does one job, and each one can be explained in a sentence. This file goes through them in the order they appear.
 
-The lab files all follow one shape:
-
-- the variables are declared at the top of the file
-- one function per job
-- `init()` sets the clear colour and the coordinates
-- `display()` clears the window and draws
-- `main()` calls GLUT in a fixed order
-
-`breakout.cpp` keeps that shape. Nothing is inside a class, there is no library for the game logic, and the names are the same kind of names the labs use.
-
-| Part of the game | Function in `breakout.cpp` | Comes from |
+| # | Block | Functions |
 | --- | --- | --- |
-| The filled bricks and the paddle | `drawQuad()` | Lab 4 - OpenGL primitives (`GL_QUADS`) |
-| The border around the field | `drawLineDDA()` | Lab 5 - DDA line generation |
-| The ball | `midPointCircleAlgo()` and `plot()` | Lab 6 - midpoint circle algorithm |
-| Moving the paddle into place | `glTranslatef` in `display()` | Lab 7 - transformation |
-| The animation, 60 frames a second | `TimerFunction()` and `glutSwapBuffers()` | Lab 9 - animation |
-| The keyboard | `keyboard()`, `specialKeyboard()`, `specialKeyboardUp()` | Not in the lab files |
-| The game rules | `TimerFunction()`, `resetBall()`, `resetBricks()`, `bricksLeft()` | Not in a lab |
+| 1 | Fixed settings | the constants |
+| 2 | Game state | the variables that change |
+| 3 | Helper functions | `rect()`, `brickX()`, `brickY()` |
+| 4 | Reset functions | `resetBricks()`, `resetBall()` |
+| 5 | Setup screen | `init()` |
+| 6 | Draw everything | `display()` |
+| 7 | Collision and counting | `hits()`, `bricksLeft()`, `hitBricks()` |
+| 8 | Game loop | `timer()` |
+| 9 | Keyboard controls | `keyDown()`, `specialDown()`, `specialUp()` |
+| 10 | Window resize | `reshape()` |
+| 11 | Main function | `main()` |
 
 ---
 
-## Lab 4 - OpenGL primitives (`GL_QUADS`)
+## 1. Fixed settings
 
-**In the lab file** `lab4.txt` the last part of `display()` draws one rectangle:
+Every number the game uses is a `const` at the top of the file: the window size, the wall thickness, the four brick rows and six columns, the brick size and the gap between bricks, where the first brick sits, the paddle's size, height and speed, and the ball's radius and starting speed.
+
+**Why here.** A number that is written once and used everywhere can be changed in one place. Nothing further down the file contains a size or a speed of its own.
+
+**One sentence.** Every number in the game is declared once at the top, and the rest of the file uses those names.
+
+## 2. Game state
+
+The values that change while the game runs: `bool brick[4][6]` (`true` = the brick is still there, `false` = it has been broken), the paddle's centre `paddleX`, the ball's centre `ballX` and `ballY`, its speed `velX` and `velY`, `moving` (false until Space is pressed), and `leftKey` / `rightKey` for the arrow keys.
+
+**Why here.** These are read and written by several functions, so they are declared once, outside every function, where all of them can see them.
+
+**One sentence.** The state is everything that changes while the game runs, and every function reads and writes it.
+
+## 3. Helper functions
+
+`rect()` draws a filled rectangle starting from its bottom-left corner, using four vertices inside `glBegin(GL_POLYGON)`.
 
 ```cpp
-//QUADS
-glColor3f(0.0, 1.0, 1.0);
-glBegin(GL_QUADS);
-glVertex2f(0.5, 0.5);
-glVertex2f(0.9, 0.5);
-glVertex2f(0.9, 0.0);
-glVertex2f(0.5, 0.0);
-glEnd();
-```
-
-**In the game** the same four vertices are inside a function, so it can be called 25 times instead of being written 25 times:
-
-```cpp
-void drawQuad(float x, float y, float w, float h) {
-	glBegin(GL_QUADS);
-	glVertex2f(x, y);
-	glVertex2f(x + w, y);
-	glVertex2f(x + w, y + h);
-	glVertex2f(x, y + h);
-	glEnd();
+void rect(float x, float y, float w, float h) {
+    glBegin(GL_POLYGON);
+    glVertex2f(x, y);
+    glVertex2f(x + w, y);
+    glVertex2f(x + w, y + h);
+    glVertex2f(x, y + h);
+    glEnd();
 }
 ```
 
-Every brick calls `drawQuad()`, and so does the paddle. The only change from the lab is that the four corners are worked out from `x`, `y`, `w` and `h` instead of being typed as numbers.
+`brickX(c)` returns the left edge of the brick in column `c`: `BRICK_LEFT + c * (BRICK_W + BRICK_GAP)`. `brickY(r)` returns the bottom edge of the brick in row `r`: `BRICK_TOP - r * (BRICK_H + BRICK_GAP) - BRICK_H`. The last `- BRICK_H` is there because `BRICK_TOP` is the top edge of the row while `rect()` takes the bottom edge.
 
-The colour is set before each row of bricks with `glColor3f()`, exactly like the lab sets the colour before drawing.
+**Why functions.** One drawing function is used for the bricks, the paddle and the ball, and the two position functions keep the brick arithmetic in one place instead of repeating it in the drawing loop and in the collision test.
 
----
+**One sentence.** `rect()` draws any rectangle, and `brickX()` and `brickY()` turn a row and a column number into a position on screen.
 
-## Lab 5 - DDA line generation
+## 4. Reset functions
 
-**In the lab file** `lab5.txt` the whole drawing is `displayDDA()`: it works out `dx`, `dy`, `step`, `inx`, `iny`, then walks from the first point to the second with a loop and `glVertex2f`.
+`resetBricks()` walks the two loops and sets every cell to `true`. `resetBall()` sets `moving` to `false`, puts the ball in the middle of the paddle (`ballX = paddleX`) and just above it (`ballY = PADDLE_Y + PADDLE_H + BALL_R`), and puts the speed back to its starting values.
 
-**In the game** the same steps are in `drawLineDDA()`, with the two points passed as parameters:
+**Why.** Both of them are needed in more than one place: the bricks at the start and again when the wall is cleared, the ball at the start, when it is missed, and when a new round begins. A function keeps those resets identical every time.
 
-```cpp
-void drawLineDDA(float x1, float y1, float x2, float y2) {
-	float dx, dy, xx, yy, step, inx, iny;
-	dx = x2 - x1;
-	dy = y2 - y1;
-	if (abs(dx) > abs(dy)) {
-		step = abs(dx);
-	}
-	else
-	{
-		step = abs(dy);
-	}
-	inx = dx / step;
-	iny = dy / step;
-	...
-```
+**One sentence.** One function puts the bricks back, the other puts the ball back on the paddle with its starting speed.
 
-The border is four calls to it:
+## 5. Setup screen
 
-```cpp
-drawLineDDA(WALL, WALL, WIN_W - WALL, WALL);
-drawLineDDA(WIN_W - WALL, WALL, WIN_W - WALL, WIN_H - WALL);
-drawLineDDA(WIN_W - WALL, WIN_H - WALL, WALL, WIN_H - WALL);
-drawLineDDA(WALL, WIN_H - WALL, WALL, WALL);
-```
+`init()` runs once, before anything is drawn. `glClearColor` sets the dark blue background. `glMatrixMode(GL_PROJECTION)` with `glLoadIdentity()` and `gluOrtho2D(0, WIN_W, 0, WIN_H)` sets the coordinate system to pixels, with `(0, 0)` at the bottom-left corner. The last two lines put the drawing matrix back to its start.
 
-The lab file asks for the two points with `cin >>`; the game does not need to ask, because the four corners of the field are known, so the values go straight in as arguments.
+**Why.** Without the orthographic setup, the numbers in the code would not mean pixels on the screen.
 
-The lab slides also cover Bresenham's line generation. The code uses DDA because that is what `lab5.txt` writes out in full.
+**One sentence.** `init()` sets the background colour and the coordinate system once, at the start.
 
----
+## 6. Draw everything
 
-## Lab 6 - midpoint circle algorithm
+`display()` is called by freeglut whenever the window needs to be drawn, and it draws the whole frame from the back to the front:
 
-**In the lab file** `midpoint-circle.txt` there are two functions: `plot(x, y)` draws one point after adding the centre, and `midPointCircleAlgo()` starts at the top of the circle, keeps a `decision` variable, and draws the eight symmetric points until `x` is smaller than `y`.
+1. `glClear` wipes the previous frame.
+2. The border is one `GL_LINE_LOOP` through the four corners, `WALL` pixels in from the window edge.
+3. The bricks: a loop over the rows sets a colour for each row, then a loop over the columns draws every brick that is still `true` with `rect(brickX(c), brickY(r), BRICK_W, BRICK_H)`.
+4. The paddle: `rect` from `paddleX - PADDLE_W / 2`, because `paddleX` is the centre and `rect` starts at the left edge.
+5. The ball: a square of `2 * BALL_R` centred on `ballX` and `ballY`.
+6. `glutSwapBuffers()` shows the finished frame.
 
-**In the game** `plot()` adds the ball position instead of a fixed centre, and the algorithm is the same:
+**Why the order.** Whatever is drawn later covers what came before, so the paddle and the ball have to come after the bricks.
 
-```cpp
-void plot(int x, int y) {
-	glVertex2i((int)ballX + x, (int)ballY + y);
-}
-```
+**One sentence.** `display()` clears the window and draws the border, the bricks, the paddle and the ball, then shows the frame.
 
-```cpp
-void midPointCircleAlgo(int r) {
-	int x = r;
-	int y = 0;
-	float decision = 5 / 4 - r;
-	...
-	while (x >= y)
-	{
-		y++;
-		if (decision > 0)
-		{
-			x--;
-			decision = decision + 2 * y - 2 * x + 1;
-		}
-		else
-		{
-			decision = decision + 2 * y + 1;
-		}
-		plot(x, y);
-		...
-```
+## 7. Collision and counting
 
-The lab draws one circle. The game draws four circles one inside the other, which makes the ball look filled:
+`hits(x, y, w, h)` answers one question: does the ball's square overlap this rectangle? It is four comparisons joined with `&&`: the ball's right edge is past the rectangle's left edge, its left edge is before the rectangle's right edge, its top edge is above the rectangle's bottom edge, and its bottom edge is below the rectangle's top edge.
 
-```cpp
-for (int r = (int)BALL_R; r > 0; r -= 3) {
-	midPointCircleAlgo(r);
-}
-```
+`bricksLeft()` counts how many bricks are still `true`.
 
-The `glBegin(GL_POINTS)` and `glPointSize()` are in the same place they are in the lab: around the drawing of the points.
+`hitBricks()` goes through every brick; the first one that exists and is hit by the ball is set to `false`, `velY` is flipped, and the function returns.
 
-The lab folder also has Bresenham's circle (`circleBres()` in `Bresenham's circle.txt`). The game does not use it, because the ball only needs one circle routine.
+**Why the `return`.** It leaves the whole function, not just the inner loop, so exactly one brick breaks per frame and the ball's vertical speed flips once.
 
----
+**One sentence.** Four comparisons decide whether the ball touches a rectangle, and the first brick it touches breaks.
 
-## Lab 7 - transformation
+## 8. Game loop
 
-**In the lab file** `1 transformation.txt` a square is drawn after `glRotatef(30, 0.0, 0.0, 1.0)`, so the square comes out turned.
+`timer()` is the game. freeglut calls it 60 times a second, and at the end it asks to be called again.
 
-**In the game** the same idea is used to move the paddle instead of turning it:
+- The paddle moves by `PADDLE_SPEED` while `leftKey` or `rightKey` is set, then is pushed back inside the border if it has reached a wall.
+- If `moving` is false the ball sits on the paddle and follows it.
+- Otherwise the ball moves by `velX` and `velY`, and is reflected off the left wall, the right wall and the top wall.
+- When the ball comes down onto the paddle, it is put back on top of it, `velY` is flipped, and `velX` becomes `(ballX - paddleX) / 20`: the further from the middle it lands, the wider the angle it leaves at.
+- `hitBricks()` breaks a brick.
+- A ball that falls below the floor goes back on the paddle; a wall with no bricks left is rebuilt.
 
-```cpp
-glPushMatrix();
-glTranslatef(paddleX - PADDLE_W / 2, PADDLE_Y, 0.0);
-drawQuad(0.0, 0.0, PADDLE_W, PADDLE_H);
-glPopMatrix();
-```
+**One sentence.** The timer moves, checks, corrects and asks for a redraw, sixty times a second.
 
-`glTranslatef` moves the origin to the bottom-left corner of the paddle, so the quad can always be drawn at `(0, 0)`. `glPushMatrix()` and `glPopMatrix()` put the origin back afterwards, so the ball is not moved by the same translation. The lab file does not use push and pop because it draws one shape and finishes; a game draws many shapes in one frame, so it needs them.
+## 9. Keyboard controls
 
----
+`keyDown()` handles ordinary keys: Space sets `moving` to true, but only when the ball is not already moving. `specialDown()` sets `leftKey` or `rightKey` when an arrow key goes down, and `specialUp()` clears it when the key comes back up.
 
-## Lab 9 - animation: the timer and the double buffer
+**Why the flags.** The key events happen once per press, but the timer runs sixty times a second and reads the flags, so holding a key moves the paddle smoothly instead of moving it one step.
 
-**In the lab file** `example1.txt` the moving square is built from four things:
+**One sentence.** The keyboard only records which keys are held, and the timer does the moving.
 
-```cpp
-glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);   //two buffers
-...
-glutTimerFunc(1000 / 60, TimerFunction, 0);    //60 times a second
-...
-glutPostRedisplay();                           //ask for a redraw
-glutTimerFunc(1000 / 60, TimerFunction, 0);    //ask again
-...
-glutSwapBuffers();                             //show the new frame
-```
+## 10. Window resize
 
-**In the game** all four are the same:
+`reshape()` is called when the window changes size. `glViewport(0, 0, w, h)` makes the drawing area match the new window size.
 
-- `glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB)` is in `main()`
-- `TimerFunction(int value)` has the same name and the same signature
-- it ends with `glutPostRedisplay()` and `glutTimerFunc(1000 / 60, TimerFunction, 0)`
-- `display()` ends with `glutSwapBuffers()`
+**One sentence.** When the window is resized, the drawing area is resized with it.
 
-The lab uses a `switch (state)` to decide which way the square moves. The game does not need the switch: it moves the paddle while a key is held, then moves the ball and checks the walls, the paddle and the bricks. The idea is the same - the timer changes the positions, then asks for a redraw.
+## 11. Main function
 
-`init()` is written like the lab's: clear colour, then `glMatrixMode(GL_PROJECTION)`, `glLoadIdentity()`, `gluOrtho2D(...)`, `glMatrixMode(GL_MODELVIEW)`, `glLoadIdentity()`.
+`main()` starts freeglut, asks for a double-buffered RGB window of `WIN_W` by `WIN_H`, creates the window, runs `init()`, `resetBricks()` and `resetBall()`, registers the five callbacks (`display`, `keyDown`, `specialDown`, `specialUp`, `reshape`), starts the timer and enters `glutMainLoop()`.
 
----
+**Why this order.** The three setup calls have to happen before the first frame is drawn, and every callback has to be registered before `glutMainLoop()` starts handing out events.
 
-## The keyboard
-
-The lab files that come with the section do not have a keyboard example, so this part is written in the same style but it is not from a lab:
-
-```cpp
-glutKeyboardFunc(keyboard);        //Space and Esc
-glutSpecialFunc(specialKeyboard);  //arrow key down
-glutSpecialUpFunc(specialKeyboardUp); //arrow key up
-glutIgnoreKeyRepeat(1);
-```
-
-`specialKeyboard()` sets `leftKey` or `rightKey` to `true`, `specialKeyboardUp()` sets it back to `false`, and the timer moves the paddle while the flag is true. That is why holding the arrow key slides the paddle smoothly instead of jumping one step.
-
----
-
-## The game rules
-
-These are not from a lab. They live in `TimerFunction()`, because that is the function that already runs 60 times a second:
-
-- `resetBricks()` fills the `brick[4][6]` array with `true`; a brick that is hit becomes `false` and is not drawn.
-- `resetBall()` puts the ball back on the paddle and stops it until Space is pressed again.
-- `bricksLeft()` returns `false` when the wall is empty, and then a new wall is made.
-- the collision checks are simple rectangle tests: the ball is a circle of radius `BALL_R`, so it is tested as a square of side `2 * BALL_R` against the brick, the paddle and the walls.
-
----
-
-## main()
-
-The order of the calls is the same order the labs use:
-
-```cpp
-glutInit(&argc, argv);
-glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
-glutInitWindowPosition(100, 100);
-glutInitWindowSize(WIN_W, WIN_H);
-glutCreateWindow("Breakout");
-init();
-resetBricks();
-resetBall();
-glutDisplayFunc(display);
-glutReshapeFunc(reshape);
-glutKeyboardFunc(keyboard);
-glutSpecialFunc(specialKeyboard);
-glutSpecialUpFunc(specialKeyboardUp);
-glutIgnoreKeyRepeat(1);
-glutTimerFunc(1000 / 60, TimerFunction, 0);
-glutMainLoop();
-return 0;
-```
-
-`init()` comes before `glutDisplayFunc()` exactly as in `lab4.txt` and `example1.txt`. The two `reset` calls are the only additions: they fill the brick array and put the ball on the paddle before the first frame is drawn.
+**One sentence.** `main()` sets everything up, connects the functions to their events, and hands control to the freeglut loop.
