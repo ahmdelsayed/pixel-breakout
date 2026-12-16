@@ -134,4 +134,4 @@ pixel-breakout/
 A Computer Graphics course project by **Pixel Team**.
 
 - Ahmed Elsayed Ali
-- Anas Abdelmoaty Ibrahim
+- Anas Abdelmoaty Ibrahim Omar
